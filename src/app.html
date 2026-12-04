@@ -324,7 +324,7 @@
         <p>匯出目前已載入標的的全部數值、訊號狀態、判斷依據與缺口回補紀錄；JSON另含日線。尚未載入者標示資料不足，不代表全市場皆已計算。缺口使用未還原日線，可能受除權息影響。</p>
         <p>部署並啟用免費版排程後，每天台灣時間08:00由主機直接執行更新，不呼叫 AI、不使用 AI token。GitHub Actions 提前準備資料，Cloudflare 原生排程於八點檢查並發布可用的最新完成交易日報表；休市或資料日未變時不重複推播。開啟 App 讀取已保存報表，前景每60秒檢查資料；不是逐筆即時報價。</p>
         <p>盤中報價可取得時標示 MIS 成交時間；無法取得時使用明確標示日期的盤後行情。技術指標僅用已完成日線，與盤中價分開。</p>
-        <p>加入持股或觀察名單後自動載入日線；也能搜尋上市／上櫃代號後點開報告。最多追蹤20檔技術分析，每批4檔；日線快取後重複查詢不重抓；38項技術觀察由裝置直接計算，不使用AI；手動更新會排入背景工作，約每30分鐘檢查，排程可能延遲。初篩使用當日成交量，五日均量只在取得完整歷史後顯示。</p>
+        <p>開啟並連線後，精選榜單、持股與觀察名單會自動分批載入日線，卡片直接顯示技術建議與符合的標籤，不必逐檔點開。每批最多4檔，首次取得需等待；切到背景暫停新增批次，回到頁面繼續。持股／觀察及額外查詢最多追蹤20檔，精選榜單另行自動載入；同一報表已載入日線不重複抓取，缺資料約10分鐘後自動重試；38項技術觀察由裝置直接計算，不使用AI；手動更新會排入背景工作，約每30分鐘檢查，排程可能延遲。初篩使用當日成交量，五日均量只在取得完整歷史後顯示。</p>
         <p>歷史日線優先使用 TWSE／TPEx；官方連線失敗時可使用 Yahoo Finance 第三方日線，會標示分析來源，有官方同日報價時會核對收盤價，不符則停止計算；官方報價也不可用時，會標示「未交叉核對」並以備援日線末筆作參考價。各來源對除權息／分割處理可能不同。研究分只用每日價量、法人與基本面，不加入點開後才取得的技術型態；分數不是勝率。</p><p>指標：MA5/10/20/60、KD(9,3,3)、RSI/ATR(14 Wilder)、MACD(12,26,9)、布林20日±2σ。使用未還原日線，除權息可能影響跳空。資料不足或月份讀取失敗時不補值。</p>
         <button id="installAppBtn" type="button" class="rounded-xl bg-slate-900 text-white px-4 py-2 font-semibold">加入主畫面／安裝 App</button>
         <p>iPhone／iPad：Safari 分享選「加入主畫面」。Android／電腦：瀏覽器選單選「安裝應用程式」或「加入主畫面」。</p>
@@ -673,7 +673,7 @@
       if(stance.label.includes('土洋同買')||stance.label.includes('土洋同賣'))parts.push(`${stance.label}（法人基準 ${s.instAsOf||'未提供'}）`);
       if (s.instDays >= 3) parts.push(`已確認法人連買${s.instDaysIsMinimum ? "至少" : ""} ${s.instDays} 個交易日（基準 ${s.instAsOf || "未提供"}）`);
       if (numberOrNull(s.revYoY) !== null) parts.push(`營收年增 ${fmt(s.revYoY)}%`);
-      if(s.noAnalysis){parts.push('日線尚未完整取得，技術訊號無法判定；點開詳情載入，不產生進出場價');return parts.join('；')+'。';}
+      if(s.noAnalysis){parts.push('日線尚未完整取得，技術訊號無法判定；自動分批載入中，不產生進出場價');return parts.join('；')+'。';}
       const hits=t.observations.filter(x=>x.status==='hit'),risks=hits.filter(x=>x.severity==='risk'),positives=hits.filter(x=>x.severity==='positive');
       parts.push(...[...risks.slice(0,1),...positives.slice(0,2)].map(x=>x.label));
       if(!risks.length&&!positives.length&&hits.length)parts.push(hits[0].label);
@@ -684,10 +684,10 @@
     }
 
     function buildCardSummary(s){
-      return buildPlainSummary(s).replace(/（(?:法人基準|基準) [^）]*）/g,'').replace('日線尚未完整取得，技術訊號無法判定；點開詳情載入，不產生進出場價','技術分析待載入，點詳情查看');
+      return buildPlainSummary(s).replace(/（(?:法人基準|基準) [^）]*）/g,'').replace('日線尚未完整取得，技術訊號無法判定；自動分批載入中，不產生進出場價',technicalStateText(s));
     }
     function compactDataDate(s){
-      return `盤後 ${s.asOf||'日期未提供'}${s.analysisAsOf&&s.analysisAsOf!==s.asOf?'｜技術 '+s.analysisAsOf:''}${s.noAnalysis?'｜技術待載入':''}`;
+      return `盤後 ${s.asOf||'日期未提供'}${s.analysisAsOf&&s.analysisAsOf!==s.asOf?'｜技術 '+s.analysisAsOf:''}${s.noAnalysis?'｜'+technicalStateText(s):''}`;
     }
     function renderSourceDetails(){
       document.getElementById('stockSourceDetails').innerHTML=reportData.stocks.map(s=>`<details class="rounded-lg border border-slate-200 p-3"><summary class="cursor-pointer font-semibold">${esc(s.code)} ${esc(s.name)} · ${esc(s.sector||'產業待確認')}</summary><div class="mt-2 text-sm leading-relaxed break-words"><p>${esc(dataMeta(s,reportData,reportOrigin,'盤後報價').text)}</p><p>${esc(reportMeta(s).text)}</p><p>法人基準 ${esc(s.instAsOf||'未提供')}｜${esc(s.scoreBasis||'尚無評分依據')}</p><p>當日成交量 ${fmt(s.dailyVolumeLots,0)} 張｜短線分 ${fmt(s.shortScore,0)}／長線分 ${fmt(s.longScore,0)}｜5日均量 ${fmt(s.avgVol5d,0)} 張（—：未提供，未套用該門檻）</p><p>${s.noAnalysis?'技術資料尚未完整取得，未產生進出場價。':esc(s.analysisNote||'技術指標依已完成日線計算。')}${esc((s.historyErrors||[]).join('；'))}</p></div></details>`).join('')||'<p class="text-slate-500">尚未載入個股資料。</p>';
@@ -965,7 +965,7 @@
           </div>
 
           <div class="flex items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap gap-1">${allSignals.length ? allSignals.map(getClassicBadgeHtml).join(' ') : '<span class="text-slate-400">日線未載入或未符合標籤；點開查看依據</span>'}</div>
+            <div class="flex flex-wrap gap-1">${allSignals.length ? allSignals.map(getClassicBadgeHtml).join(' ') : `<span class="text-slate-400">${s.noAnalysis?esc(technicalStateText(s)):"已完成檢查，尚無符合的技術標籤"}</span>`}</div>
             <span class="shrink-0 font-semibold text-emerald-700">詳情 →</span>
           </div>
         `;
@@ -1450,6 +1450,21 @@
     let accessToken='';
     async function apiFetch(path,options={}){const r=await fetch(path,{...options,headers:{...(options.headers||{}),...(accessToken?{Authorization:'Bearer '+accessToken}:{})},cache:'no-store',signal:AbortSignal.timeout(180000)});if(r.status===401)document.getElementById('apiAccessBox').classList.remove('hidden');if(r.status===403){document.getElementById('apiAccessBox').classList.remove('hidden');throw Error('目前使用檢視金鑰；此操作需要擁有者金鑰');}return r;}
     const trackedCodes = new Set(["2330"]), pendingStock = new Map();
+    const technicalAttempts = new Map(), technicalLoading = new Set();
+    const technicalRetryMs = 10 * 60 * 1000;
+    const reportKey = data => `${data.asOf||''}/${data.generatedAt||''}`;
+    const hasTechnical = s => !!s && !s.noAnalysis && Array.isArray(s.history) && s.history.length > 0;
+    function technicalStateText(s){
+      if(technicalLoading.has(s.code))return '技術分析載入中';
+      const attempt=technicalAttempts.get(s.code);
+      return attempt?.key===reportKey(reportData)&&!hasTechnical(s)?'技術資料暫缺，稍後自動重試':'技術分析等待自動載入';
+    }
+    function mergeStockAnalysis(previous,incoming){
+      if(!hasTechnical(previous)||hasTechnical(incoming))return incoming;
+      const result={...incoming};
+      for(const key of ['tech','history','ma5','ma10','ma20','avgVol5d','entryZone','stopLoss','takeProfit','noAnalysis','analysisSource','analysisAsOf','analysisNote','historyErrors','analysisVersion'])result[key]=previous[key];
+      return result;
+    }
     let refreshBusy = false, lastSync = null;
     const validCode = c => /^(?:\d{4}|00\d{3,4}[A-Z]?)$/.test(c);
     function syncTracked() {
@@ -1461,10 +1476,11 @@
       const p=await r.json();if(!r.ok||!p.report||!p.live)throw Error(p.error||`資料來源 HTTP ${r.status}`);
       const next=normalizeReport(p.report),live=normalizeLive(p.live);
       if(next.isSample||live.isSample)throw Error('拒絕載入範例資料');
-      const requestedSet=new Set([...trackedCodes,...codes]);
-      const merged=new Map(reportData.stocks.filter(s=>requestedSet.has(s.code)).map(s=>[s.code,s]));
-      if(Array.isArray(next.screenerStocks))next.screenerStocks.forEach(s=>{const prev=merged.get(s.code);merged.set(s.code,prev?.analysisAsOf===next.asOf?{...s,tech:prev.tech,history:prev.history,ma5:prev.ma5,ma10:prev.ma10,ma20:prev.ma20,avgVol5d:prev.avgVol5d,entryZone:prev.entryZone,stopLoss:prev.stopLoss,takeProfit:prev.takeProfit,noAnalysis:prev.noAnalysis,analysisSource:prev.analysisSource,analysisAsOf:prev.analysisAsOf,analysisNote:prev.analysisNote}:s);});
-      for(const code of codes)merged.delete(code);next.stocks.forEach(s=>merged.set(s.code,s));
+      const sameReport=reportKey(reportData)===reportKey(next);
+      const previous=new Map(sameReport?reportData.stocks.map(s=>[s.code,s]):[]);
+      const requestedSet=new Set([...trackedCodes,...codes,...(next.screenerStocks||[]).map(s=>s.code)]);
+      const merged=new Map([...previous].filter(([code])=>requestedSet.has(code)));
+      for(const s of [...(next.screenerStocks||[]),...next.stocks])merged.set(s.code,mergeStockAnalysis(previous.get(s.code),s));
       const oldPrices={...(livePricesData?.prices||{})};for(const code of codes)delete oldPrices[code];
       reportData={...next,sectorRadar:next.sectorRadar||reportData.sectorRadar,stocks:[...merged.values()]};livePricesData={...live,prices:{...oldPrices,...live.prices}};
       reportOrigin='官方 API 自動載入';liveOrigin='官方 API 自動載入';reportError='';liveError=(p.errors||[]).join('；');lastSync=p.fetchedAt;
@@ -1481,10 +1497,25 @@
       if(!existing||!Array.isArray(existing.history)||!existing.history.length){showToast('正在載入官方歷史日線並計算指標…');if(!await loadStock(code))return;}
       showDetailModal(code);
     }
+    async function autoLoadTechnical(){
+      while(!document.hidden){
+        const key=reportKey(reportData),now=Date.now();
+        const batch=reportData.stocks.filter(s=>validCode(s.code)&&!hasTechnical(s)&&!pendingStock.has(s.code)&&
+          (technicalAttempts.get(s.code)?.key!==key||now-technicalAttempts.get(s.code).at>=technicalRetryMs)).slice(0,4).map(s=>s.code);
+        if(!batch.length)return;
+        for(const code of batch){technicalAttempts.set(code,{key,at:now});technicalLoading.add(code);}
+        renderAll();
+        try{await fetchBatch(batch);}
+        catch(e){
+          if(/金鑰|Unauthorized|401|403/.test(e.message)){reportError='請到其他／備份輸入存取金鑰';return;}
+          // One failed batch must not block the rest or repeatedly consume the free allowance.
+        }finally{for(const code of batch)technicalLoading.delete(code);renderAll();}
+      }
+    }
     async function tryLoadLiveReport(isManual=false) {
       if(refreshBusy)return;refreshBusy=true;const btn=document.getElementById('refreshPricesBtn');btn.disabled=true;btn.setAttribute('aria-busy','true');
       if(isManual)showToast('正在更新官方資料…');const codes=syncTracked();
-      try{for(let i=0;i<codes.length;i+=4)await fetchBatch(codes.slice(i,i+4));if(isManual)showToast('資料已更新；請核對各筆資料日期與來源');}
+      try{for(let i=0;i<codes.length;i+=4)await fetchBatch(codes.slice(i,i+4));await autoLoadTechnical();if(isManual)showToast('資料已更新；請核對各筆資料日期與來源');}
       catch(e){reportError='更新失敗，保留先前資料（非最新）：'+e.message;livePricesData=null;renderAll();if(isManual)showToast(reportError);}
       finally{refreshBusy=false;btn.disabled=false;btn.setAttribute('aria-busy','false');}
     }

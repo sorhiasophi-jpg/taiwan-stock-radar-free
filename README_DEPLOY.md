@@ -6,6 +6,8 @@
 
 個股卡片呈現簡短建議、資料日期及缺資料提示；完整來源、載入方式、法人基準與研究分明細集中在「其他／備份 → 資料來源與更新說明」。產業以中文名稱呈現，例如14為建材營造；舊報表與匯入資料也會轉換，無法辨識時顯示「產業待確認」。
 
+連線後會自動載入整份精選榜單及追蹤股票的日線，每批最多4檔、批次依序執行。技術摘要、法人同買、符合條件的帶量突破與缺口標籤直接顯示在卡片。精選榜單不受額外追蹤20檔限制；同一報表已取得的技術資料在後續批次與每分鐘更新時保留，新報表則重新載入。失敗批次不阻塞其餘股票，缺資料明確標示並於10分鐘後自動重試，頁面切到背景暫停新增批次。日線沿用既有D1快取，指標仍由裝置計算；不會保證每檔都有正向訊號。
+
 1. scripts/prepare.mjs 在 GitHub Actions 執行全市場抓價、法人、基本面評分與最多4檔雲端持股警示分析。先分批上傳，再核對筆數標為完整；中途失敗不能取代已發布資料。
 2. Cloudflare 原生 Cron 每天 UTC 00:00（Asia/Taipei 08:00）只檢查並發布準備好的 D1 資料，不在 Cron 內下載並計算全市場。
 3. 手機讀取每日報表、即時來源及歷史日線。指標與38項技術觀察直接在裝置上計算，與原計算規則相同；不使用AI。
@@ -38,6 +40,7 @@ node scripts/build.mjs
 node scripts/test.mjs
 node scripts/test-technical.mjs
 node scripts/test-free.mjs
+node scripts/test-auto-analysis.mjs
 node scripts/validate-artifact.mjs
 npx wrangler@4 login
 npx wrangler@4 d1 create tw-stock-radar-free
