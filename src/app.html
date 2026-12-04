@@ -810,7 +810,7 @@
       document.getElementById("tsmcLiveChange").textContent = q ? `${fmt(q.changePct, 2)}%` : "無報價資料";
       const panel = document.getElementById("dataStatusPanel");
       document.getElementById("dataStatusDetailText").textContent = `早報：${reportData.stocks.length} 檔｜${reportMeta(null).text}。報價：${livePricesData ? dataMeta(null, livePricesData, liveOrigin, "報價").text : "未載入（不以範例或成本價代替）"}。${reportError ? "早報載入失敗：" + reportError + "。" : ""}${liveError ? "報價載入失敗：" + liveError + "。" : ""}未提供原始來源的資料無法核實；更新時間不等於行情即時性。`;
-      panel.textContent = `自動更新｜已載入 ${reportData.stocks.length} 檔日線｜${reportError ? "更新失敗，保留先前資料（非最新）" : liveError ? "部分來源暫不可用，正顯示可用參考資料；各筆來源與日期均有標示" : "依官方完成日線更新"}`;
+      panel.textContent = `早報 ${reportData.stocks.length} 檔｜已載入 ${reportData.stocks.filter(s=>!s.noAnalysis&&Array.isArray(s.history)&&s.history.length>0).length} 檔日線｜${reportError ? /金鑰|登入/.test(reportError) ? "請到其他／備份輸入存取金鑰" : "更新失敗，保留先前資料（非最新）" : liveError ? "部分來源暫不可用，正顯示可用參考資料；各筆來源與日期均有標示" : "依官方完成日線更新"}`;
       document.getElementById("dataModeBadge").textContent = reportData.isSample ? "範例資料" : reportData.stocks.length ? "已載入資料（未驗證）" : "未載入早報";
       document.getElementById("reportTimestamp").textContent = `本次資料整理：${reportData.generatedAt ? new Date(reportData.generatedAt).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})+" 台灣時間" : "未提供"}`;
     }

@@ -38,4 +38,8 @@ const calculate=new vm.Script(html.slice(start,end)+';RadarIndicators;').runInNe
 test('browser calculation exactly preserves existing indicators and all 38 observations',()=>assert.deepEqual(JSON.parse(JSON.stringify(calculate(bars))),JSON.parse(JSON.stringify(indicators(bars)))));
 await app.dbPut(env,'candidate',{generation:'g-missing'});await app.default.scheduled({scheduledTime:Date.parse('2026-12-06T00:00:00Z')},env,{waitUntil:p=>task=p});await task;
 test('missing preparation never erases the previous valid report',()=>{assert.equal(db.prepare("SELECT value FROM store WHERE key='run'").get().value.includes('not_ready'),true);assert.equal(db.prepare("SELECT value FROM store WHERE key='active'").get().value.includes('g-one'),true);});
+const queued=await request('/api/refresh','owner',{});const queuedBody=await queued.json();
+test('owner manual update queues without any GitHub login token in the Worker',()=>{assert.equal(queued.status,202);assert.match(queuedBody.message,/30分鐘/);assert(db.prepare("SELECT value FROM store WHERE key='manual-request'").get());});
+const requestBefore=db.prepare("SELECT value FROM store WHERE key='manual-request'").get().value;const second=await request('/api/refresh','owner',{});
+test('manual queue deduplicates repeated refresh requests for five minutes',()=>{assert.equal(second.status,202);assert.equal(db.prepare("SELECT value FROM store WHERE key='manual-request'").get().value,requestBefore);});
 globalThis.fetch=originalFetch;db.close();console.log(`${count} free-tier integration checks passed`);
