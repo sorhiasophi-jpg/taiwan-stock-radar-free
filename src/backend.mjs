@@ -1,3 +1,4 @@
+import { industryName } from './industry.mjs';
 import { analyzeTechnical } from './technical.mjs';
 const TWSE = 'https://openapi.twse.com.tw/v1/exchangeReport/';
 const TWSE_OPEN = 'https://openapi.twse.com.tw/v1/opendata/';
@@ -228,8 +229,7 @@ async function marketFundamentals(anchorDate) {
       const c = String(r['公司代號'] || '').trim();
       if (!CODE.test(c)) continue;
       const rawSec=String(r['產業別']||'').trim();
-      const names={'24':'半導體業','25':'電腦及週邊設備業','26':'光電業','27':'通信網路業','28':'電子零組件業','29':'電子通路業','30':'資訊服務業','31':'其他電子業','04':'紡織纖維','05':'電機機械','20':'其他業','15':'航運業','17':'金融保險業','22':'生技醫療業'};
-      const sec=names[rawSec]||(/^\d+$/.test(rawSec)?'產業代碼 '+rawSec:rawSec);
+      const sec=industryName(rawSec);
       if (sec) sectorMap[c] = sec;
     }
   }

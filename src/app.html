@@ -56,7 +56,6 @@
     </div>
 
     <section id="dataStatusPanel" role="status" aria-live="polite" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 space-y-1"></section>
-    <details class="text-xs text-slate-600 border border-slate-200 rounded-xl p-3 bg-white"><summary class="cursor-pointer font-semibold">來源與連線明細</summary><p id="dataStatusDetailText" class="mt-2 leading-relaxed break-words"></p></details>
     <!-- Market Benchmark Strip: TAIEX & 2330 TSMC -->
     <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <div class="bg-slate-900 text-white rounded-xl border border-slate-800 px-4 py-3 flex items-center justify-between shadow-sm">
@@ -313,6 +312,12 @@
         </div>
       </div>
 
+      <section id="dataSourcesPanel" class="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 text-sm">
+        <h2 class="font-bold">資料來源與更新說明</h2>
+        <p>卡片只呈現重點摘要與資料日期。詳細來源、載入時間、法人基準、成交量、研究分與缺資料狀態集中在這裡；指標不足時不補預設數字。</p>
+        <details><summary class="cursor-pointer font-semibold">來源與連線明細</summary><p id="dataStatusDetailText" class="mt-2 leading-relaxed break-words"></p></details>
+        <details><summary class="cursor-pointer font-semibold">各股來源與資料狀態</summary><div id="stockSourceDetails" class="mt-3 space-y-2"></div></details>
+      </section>
       <div class="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 text-sm">
         <h2 class="font-bold">自動更新與安裝</h2>
         <div class="flex flex-wrap gap-2"><button id="exportObservationsJsonBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-900 text-white">匯出全部觀察指標 JSON</button><button id="exportObservationsCsvBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-100">匯出全部觀察指標 CSV</button></div>
@@ -530,7 +535,7 @@
     function isTradingHours() { const d = twNow(), m = d.getHours() * 60 + d.getMinutes(); return d.getDay() >= 1 && d.getDay() <= 5 && m >= 540 && m <= 810; }
     function renderFreshness() {
       const el = document.getElementById("staleBadge");
-      if (el) el.textContent = reportData.isSample ? "｜範例，非真實行情" : "｜來源與時間詳見下方資料狀態";
+      if (el) el.textContent = reportData.isSample ? "｜範例，非真實行情" : "｜來源說明請見「其他／備份」";
     }
     let modalChartInstance = null;
     document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("detailModal").classList.add("hidden"); });
@@ -596,11 +601,13 @@
         if (!x || typeof x !== "object" || !/^[0-9A-Za-z]{3,8}$/.test(String(x.code))) throw new Error("股票代號無效");
         const r = {...x, code: String(x.code), name: String(x.name || x.code)};
         for (const key of ["price","changePct","avgVol5d","pe","pb","yieldPct","shortRatio","revYoY","instDays","instNetLots","shortScore","longScore","dailyVolumeLots","ma5","ma10","ma20","stopLoss","takeProfit","foreignLots","trustLots"]) r[key] = numberOrNull(x[key]);
+        r.sector=RadarIndustry(x.sector);
         r.news = Array.isArray(x.news) ? x.news : [];
         r.breakdown = Array.isArray(x.breakdown) ? x.breakdown : [];
         if(!r.noAnalysis && Array.isArray(r.history) && r.history.length && !r.tech) Object.assign(r,RadarIndicators(r.history));
         return r;
       };
+      if(p.sectorRadar){for(const group of ['hotNow','rotatingSoon','resting'])if(Array.isArray(p.sectorRadar[group]))p.sectorRadar[group]=p.sectorRadar[group].map(x=>({...x,name:RadarIndustry(x.name),label:RadarIndustry(x.label||x.name),filterKey:RadarIndustry(x.filterKey||x.name)}));}
       p.stocks = p.stocks.map(normalize);
       p.screenerStocks = Array.isArray(p.screenerStocks) ? p.screenerStocks.map(normalize) : [];
       p.allPrices = Object.fromEntries(Object.entries(p.allPrices || {}).map(([code,x]) => [code, normalize({...x, code})]));
@@ -674,6 +681,16 @@
       parts.push(lv.entryZone === "未提供" ? "未提供進場區間" : !lv.quotePrice ? `目前缺少有效現價，僅列參考進場區 ${lv.entryZone} 元` : lv.chase ? `現價已高於參考進場區，勿追高，觀察拉回 ${lv.entryZone} 元` : lv.inZone ? `現價位於參考進場區 ${lv.entryZone} 元，仍須確認量價與風險` : `參考進場區 ${lv.entryZone} 元；現價低於區間，等待止穩條件`);
       parts.push(lv.stopLoss ? `跌破 ${fmt(lv.stopLoss)} 元為防守觀察` : "未提供停損價");
       return parts.join("；") + "。";
+    }
+
+    function buildCardSummary(s){
+      return buildPlainSummary(s).replace(/（(?:法人基準|基準) [^）]*）/g,'').replace('日線尚未完整取得，技術訊號無法判定；點開詳情載入，不產生進出場價','技術分析待載入，點詳情查看');
+    }
+    function compactDataDate(s){
+      return `盤後 ${s.asOf||'日期未提供'}${s.analysisAsOf&&s.analysisAsOf!==s.asOf?'｜技術 '+s.analysisAsOf:''}${s.noAnalysis?'｜技術待載入':''}`;
+    }
+    function renderSourceDetails(){
+      document.getElementById('stockSourceDetails').innerHTML=reportData.stocks.map(s=>`<details class="rounded-lg border border-slate-200 p-3"><summary class="cursor-pointer font-semibold">${esc(s.code)} ${esc(s.name)} · ${esc(s.sector||'產業待確認')}</summary><div class="mt-2 text-sm leading-relaxed break-words"><p>${esc(dataMeta(s,reportData,reportOrigin,'盤後報價').text)}</p><p>${esc(reportMeta(s).text)}</p><p>法人基準 ${esc(s.instAsOf||'未提供')}｜${esc(s.scoreBasis||'尚無評分依據')}</p><p>當日成交量 ${fmt(s.dailyVolumeLots,0)} 張｜短線分 ${fmt(s.shortScore,0)}／長線分 ${fmt(s.longScore,0)}｜5日均量 ${fmt(s.avgVol5d,0)} 張（—：未提供，未套用該門檻）</p><p>${s.noAnalysis?'技術資料尚未完整取得，未產生進出場價。':esc(s.analysisNote||'技術指標依已完成日線計算。')}${esc((s.historyErrors||[]).join('；'))}</p></div></details>`).join('')||'<p class="text-slate-500">尚未載入個股資料。</p>';
     }
 
     const observationStatus=x=>x==='hit'?'符合':x==='not_met'?'未符合':'資料不足';
@@ -849,6 +866,7 @@
       renderBenchmarkStrip();
       if(reportData.jobStatus) document.getElementById("dataStatusDetailText").textContent += ` 每日更新狀態：${reportData.jobStatus.status}｜最近完成：${reportData.jobStatus.completedAt || "未完成"}｜資料日：${reportData.asOf || "未提供"}。`;
       if(lastSync) document.getElementById("dataStatusPanel").textContent += ` 最近成功連線：${new Date(lastSync).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})} 台灣時間（非行情時間）。開啟中每60秒檢查；每日報表由已部署的八點原生排程保存，指標依完成日線更新。`;
+      renderSourceDetails();
       renderCards(filtered);
       renderTable(filtered);
       renderPortfolio();
@@ -886,7 +904,7 @@
         const pctPrefix = s.changePct > 0 ? "+" : "";
         const lv = computePriceLevels(s);
         const allSignals = getTechMetrics(s).classicSignals || [];
-        const summary = buildPlainSummary(s);
+        const summary = buildCardSummary(s);
 
         const card = document.createElement("div");
         card.className = "rounded-2xl border border-slate-200 bg-white p-4 hover:border-emerald-500 hover:shadow-md transition cursor-pointer flex flex-col justify-between gap-3";
@@ -909,8 +927,10 @@
           </div>
 
           <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl px-3 py-2 text-xs text-emerald-950 leading-relaxed">
-            💡 ${esc(summary)}<div class="mt-1 text-[11px] text-slate-600">${esc(dataMeta(s,reportData,reportOrigin,"盤後報價").text)}<br>${esc(reportMeta(s).text)}<br>法人基準 ${esc(s.instAsOf || "未提供")}｜${esc(s.scoreBasis || "尚無評分依據")}<br>當日成交量 ${fmt(s.dailyVolumeLots,0)} 張｜短線分 ${fmt(s.shortScore,0)}／長線分 ${fmt(s.longScore,0)}｜5日均量 ${fmt(s.avgVol5d,0)} 張（—：未提供，未套用該門檻）</div>
+            💡 ${esc(summary)}
           </div>
+
+          <div class="text-xs text-slate-500">${esc(compactDataDate(s))}</div>
 
           <div class="flex items-end justify-between border-b border-slate-100 pb-2.5">
             <div>
@@ -981,11 +1001,11 @@
               <i data-lucide="star" class="w-4 h-4 ${isStarred ? 'fill-amber-400' : ''}"></i>
             </button>
           </td>
-          <td class="py-3 px-3 font-bold text-slate-900">${s.code} ${s.name}<div class="text-[10px] font-normal text-slate-500">${esc(dataMeta(s,reportData,reportOrigin,"盤後報價").text)}<br>${esc(reportMeta(s).text)}<br>法人基準 ${esc(s.instAsOf || "未提供")}｜${esc(s.scoreBasis || "尚無評分依據")}<br>當日成交量 ${fmt(s.dailyVolumeLots,0)} 張｜短線分 ${fmt(s.shortScore,0)}／長線分 ${fmt(s.longScore,0)}｜5日均量 ${fmt(s.avgVol5d,0)} 張（—：未提供，未套用該門檻）</div></td>
+          <td class="py-3 px-3 font-bold text-slate-900">${s.code} ${s.name}<div class="text-xs font-normal text-slate-500">${esc(compactDataDate(s))}</div></td>
           <td class="py-3 px-3 whitespace-nowrap">${getTagBadgeHtml(s.tag)}</td>
           <td class="py-3 px-3 text-right tabular-nums"><span class="font-semibold">${fmt(s.price, 1)}</span> <span class="text-xs ${pctColor}">${pctPrefix}${fmt(s.changePct, 2)}%</span></td>
           <td class="py-3 px-3 text-right tabular-nums text-xs">${lv.entryZone} / 損 ${fmt(lv.stopLoss, 1)}</td>
-          <td class="py-3 px-3 text-xs text-slate-700 max-w-xs">${buildPlainSummary(s)}</td>
+          <td class="py-3 px-3 text-xs text-slate-700 max-w-xs">${esc(buildCardSummary(s))}</td>
         `;
         tr.addEventListener("click", (e) => {
           const starBtn = e.target.closest("[data-star]");
