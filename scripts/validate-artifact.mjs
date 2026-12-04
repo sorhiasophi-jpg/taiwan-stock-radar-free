@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+const root=new URL('../',import.meta.url);
+const source=await readFile(new URL('worker/index.js',root),'utf8');
+const worker=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+assert.equal(typeof worker.default.fetch,'function');
+assert.equal(typeof worker.default.scheduled,'function');
+const html=await readFile(new URL('src/app.html',root),'utf8');
+for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(match[1].trim())new vm.Script(match[1]);
+const response=await worker.default.fetch(new Request('https://test/'),{});
+assert.equal(response.status,200);
+assert((response.headers.get('Content-Security-Policy')||'').includes('sha256-'));
+const rendered=await response.text();assert(rendered.includes('const RadarIndicators='));assert(rendered.includes('全部觀察訊號')); 
+const conf=await readFile(new URL('wrangler.toml',root),'utf8');
+assert.match(conf,/crons\s*=\s*\["0 0 \* \* \*"\]/);
+assert(!source.includes('siwc_bypass_bearer_token'));
+console.log('Validated standalone ESM, browser script syntax, HTML/CSP, and UTC 00:00 native Cron configuration.');

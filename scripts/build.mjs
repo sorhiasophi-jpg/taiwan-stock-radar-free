@@ -1,0 +1,13 @@
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+const root=new URL('../',import.meta.url);
+const [sourceHtml,backend,icons,technical,edge]=await Promise.all(['src/app.html','src/backend.mjs','src/icons.json','src/technical.mjs','src/free-worker.mjs'].map(p=>readFile(new URL(p,root),'utf8')));
+JSON.parse(icons);
+const calc=technical.replace(/^export /gm,'')+'\n'+backend.slice(backend.indexOf('function mean('),backend.indexOf('async function yahooHistory('));
+const html=sourceHtml.replace('<script>','<script>\nconst RadarIndicators=(()=>{const round2=v=>typeof v===\'number\'&&Number.isFinite(v)?Math.round(v*100)/100:null;'+calc+';return indicators;})();');
+const hashes=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].filter(x=>x[1].trim()).map(x=>"'sha256-"+createHash('sha256').update(x[1]).digest('base64')+"'");
+const csp="default-src 'self'; script-src 'self' 'unsafe-eval' "+hashes.join(' ')+" https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+const worker='const ICONS = '+icons+';\nconst APP_CSP = '+JSON.stringify(csp)+';\nconst APP_HTML = '+JSON.stringify(html)+';\n'+technical.replace(/^export /gm,'')+'\n'+backend.replace("import { analyzeTechnical } from './technical.mjs';\n",'').replace('export default {fetch:handle,scheduled};','')+'\n'+edge;
+await mkdir(new URL('worker/',root),{recursive:true});
+await writeFile(new URL('worker/index.js',root),worker);
+console.log('Built standalone Worker: worker/index.js (fetch + native scheduled, no AI integration)');

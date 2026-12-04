@@ -1,0 +1,13 @@
+{
+  "name": "taiwan-stock-radar-no-ai",
+  "version": "6.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node scripts/test.mjs && node scripts/test-technical.mjs && node scripts/test-free.mjs",
+    "validate": "node scripts/validate-artifact.mjs",
+    "verify:deployment": "node scripts/verify-deployment.mjs"
+  }
+}

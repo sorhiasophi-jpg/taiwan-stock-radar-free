@@ -1,0 +1,25 @@
+name = "tw-stock-radar-free"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+
+workers_dev = true
+
+[triggers]
+# Every calendar day at 08:00 Asia/Taipei (UTC 00:00).
+# No new completed trading date => save check status, do not repeat Telegram.
+crons = ["0 0 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tw-stock-radar-free"
+# Free D1 database; no R2 or paid plan.
+database_id = "66848dba-2d90-4564-8ea9-83113a0a8c93"
+migrations_dir = "migrations"
+
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
+[observability]
+enabled = true

@@ -1,0 +1,35 @@
+name: Prepare stock market report (no AI)
+on:
+  workflow_dispatch:
+  schedule:
+    # Lightweight check for owner's manual update queue every 30 minutes.
+    # Full market preparation only at Taiwan 07:10, 07:40, 08:10 or on request.
+    - cron: '10,40 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: stock-market-preparation
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Fetch public data, compute and stage private D1 snapshot
+        env:
+          RADAR_URL: ${{ secrets.RADAR_URL }}
+          RADAR_UPLOAD_TOKEN: ${{ secrets.RADAR_UPLOAD_TOKEN }}
+        run: node scripts/prepare.mjs
+      - name: Save public report status (no holdings or credentials)
+        run: |
+          git config user.name 'stock-radar-update'
+          git config user.email 'stock-radar-update@users.noreply.github.com'
+          git add data/public-status.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Update public market data status'
+            git push
+          fi
